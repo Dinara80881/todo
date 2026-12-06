@@ -1,0 +1,21 @@
+export const sampleCSV='day,temperature\n'+[8,10,9,12,14,13,11,10,12,15,16,14,17,17].map((v,i)=>`${i+1},${v}`).join('\n');
+export function number(v){if(v==null||String(v).trim()==='')return NaN;return Number(String(v).trim().replace(',','.'));}
+export function parseCSV(text){
+ if(text.length>1e6)throw Error('Файл 1 МБ-тан аспауы керек.');
+ text=text.replace(/^\uFEFF/,'').trim();if(!text)throw Error('Алдымен CSV деректерін енгізіңіз.');
+ const delim=text.split(/\r?\n/)[0].includes(';')?';':',';let rows=[],row=[],value='',quote=false;
+ for(let i=0;i<text.length;i++){let c=text[i];if(c==='"'){if(quote&&text[i+1]==='"'){value+='"';i++;}else quote=!quote;}else if(c===delim&&!quote){row.push(value.trim());value='';}else if((c==='\n'||c==='\r')&&!quote){if(c==='\r'&&text[i+1]==='\n')i++;row.push(value.trim());if(row.some(Boolean))rows.push(row);row=[];value='';}else value+=c;}
+ if(quote)throw Error('CSV ішінде жабылмаған тырнақша бар.');row.push(value.trim());if(row.some(Boolean))rows.push(row);
+ const headers=rows.shift()||[];if(headers.length<2||headers.some(x=>!x)||new Set(headers).size!==headers.length)throw Error('Кемінде екі қайталанбайтын баған атауы қажет.');
+ if(!rows.length||rows.length>1000)throw Error('Кестеде 1–1000 дерек жолы болуы керек.');
+ if(rows.some(x=>x.length!==headers.length))throw Error('Барлық жолдағы баған саны тақырып жолымен бірдей болуы керек.');return {headers,rows};
+}
+export function series(data,xi,yi){const points=data.rows.map((r,i)=>({x:number(r[xi]),y:number(r[yi]),row:i+2}));let invalid=points.filter(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y));if(invalid.length)throw Error(`Бос не сандық емес мәндер бар. CSV жолдары: ${invalid.slice(0,8).map(p=>p.row).join(', ')}. Деректерді түзетіңіз.`);return points;}
+export function regression(points,n){if(!Number.isInteger(n)||n<2||n>=points.length)throw Error('Оқытуға кемінде 2, тексеруге кемінде 1 жол қалдырыңыз.');if(points.some((p,i)=>!Number.isFinite(p.x)||!Number.isFinite(p.y)||(i>0&&p.x<=points[i-1].x)))throw Error('Уақыт мәндері сандық, қайталанбайтын және өсу ретімен болуы керек.');
+ const train=points.slice(0,n),test=points.slice(n);const mx=train.reduce((s,p)=>s+p.x,0)/n,my=train.reduce((s,p)=>s+p.y,0)/n;const denom=train.reduce((s,p)=>s+(p.x-mx)**2,0);const slope=train.reduce((s,p)=>s+(p.x-mx)*(p.y-my),0)/denom;const intercept=my-slope*mx;const base=train.at(-1).y;const predictions=test.map(p=>({...p,prediction:slope*p.x+intercept,baseline:base}));const mae=predictions.reduce((s,p)=>s+Math.abs(p.y-p.prediction),0)/test.length,baselineMAE=predictions.reduce((s,p)=>s+Math.abs(p.y-base),0)/test.length;return {slope,intercept,predictions,mae,baselineMAE};}
+export function csvCell(value){let s=String(value??'');if(/^[\s]*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';}
+export function toCSV(rows){return '\uFEFF'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n');}
+export function emptyState(){return {schema:1,profile:{code:'',group:'',mode:'trial'},completed:[],notes:{},project:{},diary:[],diagnostics:{}};}
+export function validatePortfolio(s){if(!s||s.schema!==1||typeof s.profile?.code!=='string'||!s.profile.code||s.profile.code.length>40||typeof s.profile.group!=='string'||!['trial','pilot'].includes(s.profile.mode)||!Array.isArray(s.diary)||!Array.isArray(s.completed)||typeof s.project!=='object'||s.project===null||!s.diagnostics||typeof s.diagnostics!=='object')throw Error('Бұл Zertteu Lab портфолиосы емес немесе құрылымы бүлінген.');if(s.diary.length>2000||s.completed.some(n=>!Number.isInteger(n)||n<1||n>25))throw Error('Портфолио көлемі немесе тақырып нөмірі жарамсыз.');for(const d of Object.values(s.diagnostics)){if(!d||!Array.isArray(d.answers)||d.answers.length!==4||d.answers.some(a=>typeof a!=='string')||!Number.isFinite(d.started))throw Error('Диагностика құрылымы дұрыс емес.');}return s;}
+export function total(scores){return Array.isArray(scores)&&scores.length===4&&scores.every(n=>Number.isInteger(n)&&n>=0&&n<=3)?scores.reduce((a,b)=>a+b,0):null;}
+export function hasWork(s){return s.completed.length||s.diary.length||Object.keys(s.diagnostics).length||Object.values(s.notes||{}).some(Boolean)||Object.values(s.project||{}).some(Boolean);}
