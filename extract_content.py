@@ -4,7 +4,7 @@ from docx import Document
 from docx.text.paragraph import Paragraph
 from docx.table import Table
 D=Document(sys.argv[1]); lessons=[]; current=None; section='intro'
-patterns=[('goal',r'Оқыту мақсаты|Сабақтың мақсаты'),('outcomes',r'Күтілетін нәтижелері|Күтілетін нәтижелер|Күтілетін нәтиже'),('theory',r'Теориялық материал'),('practice',r'[СC]абақ барысы'),('support',r'Дифференциация'),('method',r'Әд[іә]стемелік ұсыныстар|Әдістемелік ұсыныс'),('resources',r'Қосымша оқыту ресурстары|Қосымша оқу ресурстары')]
+patterns=[('goal',r'Оқыту мақсаты|Сабақтың мақсаты'),('outcomes',r'Күтілетін нәтижелері|Күтілетін нәтижелер|Күтілетін нәтиже'),('theory',r'Теориялық материалдар|Теориялық материал'),('practice',r'[СC]абақ барысы'),('support',r'Дифференциация'),('method',r'Әд[іә]стемелік ұсыныстар|Әдістемелік ұсыныс'),('resources',r'Қосымша оқыту ресурстары|Қосымша оқу ресурстары')]
 for el in D.element.body.iterchildren():
  if el.tag.endswith('}p'):
   t=Paragraph(el,D).text.strip()
@@ -15,12 +15,12 @@ for el in D.element.body.iterchildren():
   if not current or not t:continue
   if re.match(r'^\d\s*[-–]?\s*ТАРАУ',t):continue
   combined='|'.join('(?:'+pat+')' for _,pat in patterns)
-  chunks=re.split('('+combined+')',t,flags=re.I)
+  chunks=re.split('('+combined+r')(?=$|[\s:])',t)
   if len(chunks)>1:
    if chunks[0].strip(): current['sections'].setdefault(section,[]).append({'type':'p','text':chunks[0].strip()})
    for j in range(1,len(chunks),2):
     for key,pat in patterns:
-     if re.fullmatch(pat,chunks[j],re.I): section=key;break
+     if re.fullmatch(pat,chunks[j]): section=key;break
     remainder=chunks[j+1].lstrip(': ').strip()
     if remainder:current['sections'].setdefault(section,[]).append({'type':'p','text':remainder})
    continue
